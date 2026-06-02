@@ -1,0 +1,52 @@
+name: NSE Alpha Scanner
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "Run mode"
+        required: false
+        default: "scan"
+        type: choice
+        options:
+          - scan
+          - startup
+          - dry-run
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Restore cache
+        uses: actions/cache@v4
+        with:
+          path: data/
+          key: nse-data-${{ github.run_id }}
+          restore-keys: nse-data-
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Run NSE scanner
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          if [ "${{ github.event.inputs.mode }}" = "startup" ]; then
+            python main.py --startup
+          elif [ "${{ github.event.inputs.mode }}" = "dry-run" ]; then
+            python main.py --dry-run
+          else
+            python main.py
+          fi
+      - name: Save cache
+        if: always()
+        uses: actions/cache@v4
+        with:
+          path: data/
+          key: nse-data-${{ github.run_id }}
